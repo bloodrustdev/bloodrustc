@@ -1,3 +1,8 @@
+> **bloodrustc** is a personal fork of rust-lang/rust used by [bloodrust](https://github.com/bloodrustdev/bloodrust) to try compile-time speedups.
+> Changes on top of upstream are LLM-assisted and are **not intended for upstream contribution**, in line with the
+> [Rust project LLM usage policy](https://forge.rust-lang.org/policies/llm-usage.html). Please do not open PRs against
+> rust-lang/rust from this code. For the real compiler, use [rust-lang/rust](https://github.com/rust-lang/rust).
+
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rust-lang/www.rust-lang.org/master/static/images/rust-social-wide-dark.svg">
