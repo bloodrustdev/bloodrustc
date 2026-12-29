@@ -718,7 +718,11 @@ impl TtParser {
     ) -> NamedMatches {
         // Make that each metavar has _exactly one_ binding. If so, insert the binding into the
         // `NamedParseResult`. Otherwise, it's an error.
-        let mut ret_val = FxHashMap::default();
+        let num_bindings = matcher
+            .iter()
+            .filter(|loc| matches!(loc, MatcherLoc::MetaVarDecl { .. }))
+            .count();
+        let mut ret_val = FxHashMap::with_capacity_and_hasher(num_bindings, Default::default());
         for loc in matcher {
             if let &MatcherLoc::MetaVarDecl { bind, .. } = loc
                 && ret_val

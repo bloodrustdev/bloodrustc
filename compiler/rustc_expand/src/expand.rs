@@ -2186,6 +2186,9 @@ impl<'a, 'b> InvocationCollector<'a, 'b> {
         &self,
         item: &mut impl HasAttrs,
     ) -> Option<(ast::Attribute, usize, Vec<ast::Path>)> {
+        if item.attrs().is_empty() {
+            return None;
+        }
         let mut attr = None;
 
         let mut cfg_pos = None;
@@ -2204,6 +2207,10 @@ impl<'a, 'b> InvocationCollector<'a, 'b> {
                     attr_pos = Some(pos); // a non-cfg attr found, still may find a cfg attr
                 }
             }
+        }
+
+        if cfg_pos.is_none() && attr_pos.is_none() {
+            return None;
         }
 
         item.visit_attrs(|attrs| {
@@ -2237,6 +2244,9 @@ impl<'a, 'b> InvocationCollector<'a, 'b> {
     // Run attributes through the attribute parser
     // since they will not be detected after macro expansion.
     fn check_attributes(&self, attrs: &[ast::Attribute], call: &ast::MacCall) {
+        if attrs.is_empty() {
+            return;
+        }
         let parse = |group| {
             AttributeParser::parse_limited_all(
                 self.cx.sess,
