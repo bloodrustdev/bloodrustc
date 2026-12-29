@@ -1529,28 +1529,42 @@ pub(super) fn check_where_clauses<'tcx>(wfcx: &WfCheckingCtxt<'_, 'tcx>, def_id:
     // with a concrete default is WF with that default instantiated.
     // For more examples see tests `defaults-well-formedness.rs` and `type-check-defaults.rs`.
     //
-    // First we build the defaulted generic parameters.
-    let args = GenericArgs::for_item(tcx, def_id.to_def_id(), |param, _| {
-        if param.index >= generics.parent_count as u32
-            // If the param has a default, ...
-            && let Some(default) = param.default_value(tcx).map(ty::EarlyBinder::instantiate_identity).map(Unnormalized::skip_norm_wip)
-            // ... and it's not a dependent default, ...
-            && !default.has_param()
-        {
-            // ... then instantiate it with the default.
-            return default;
-        }
-        tcx.mk_param_from_def(param)
+    // Only build the defaulted generic args and the clause set when there is
+    // at least one parameter that can actually have a default applied; otherwise
+    // every clause is either duplicated unchanged or still contains a param.
+    let has_defaulted_params = generics.own_params.iter().any(|param| {
+        matches!(
+            param.kind,
+            ty::GenericParamDefKind::Type { has_default: true, .. }
+                | ty::GenericParamDefKind::Const { has_default: true, .. }
+        )
     });
+    let defaults = (has_defaulted_params && !gen_clauses.clauses.is_empty()).then(|| {
+        // First we build the defaulted generic parameters.
+        let args = GenericArgs::for_item(tcx, def_id.to_def_id(), |param, _| {
+            if param.index >= generics.parent_count as u32
+                // If the param has a default, ...
+                && let Some(default) = param.default_value(tcx).map(ty::EarlyBinder::instantiate_identity).map(Unnormalized::skip_norm_wip)
+                // ... and it's not a dependent default, ...
+                && !default.has_param()
+            {
+                // ... then instantiate it with the default.
+                return default;
+            }
+            tcx.mk_param_from_def(param)
+        });
 
-    // Warning, don't iterate over this one since its order is random.
-    let gen_clauses_set: FxHashSet<_> =
-        gen_clauses.clauses.iter().map(|(clause, _)| clause).collect();
+        // Warning, don't iterate over this one since its order is random.
+        let gen_clauses_set: FxHashSet<_> =
+            gen_clauses.clauses.iter().map(|(clause, _)| clause).collect();
+        (args, gen_clauses_set)
+    });
     // Now we build the instantiated clauses.
     let default_obligations = gen_clauses
         .clauses
         .iter()
         .flat_map(|&(clause, sp)| {
+            let (args, gen_clauses_set) = defaults.as_ref()?;
             // Checks here go from cheap to expensive
 
             // Don't check clauses with regions
@@ -1598,7 +1612,7 @@ pub(super) fn check_where_clauses<'tcx>(wfcx: &WfCheckingCtxt<'_, 'tcx>, def_id:
                 return None;
             }
 
-            let instantiated_clause = ty::EarlyBinder::bind(tcx, clause).instantiate(tcx, args);
+            let instantiated_clause = ty::EarlyBinder::bind(tcx, clause).instantiate(tcx, *args);
             // Don't check non-defaulted params, dependent defaults (including lifetimes)
             if instantiated_clause.skip_normalization().has_non_region_param() {
                 return None;
